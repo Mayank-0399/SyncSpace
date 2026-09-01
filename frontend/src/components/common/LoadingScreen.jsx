@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import BrandMark from './BrandMark';
+import InfinityGlow from './InfinityGlow';
 
 export default function LoadingScreen() {
   const [dots, setDots] = useState('');
@@ -18,11 +18,18 @@ export default function LoadingScreen() {
       <div className="pointer-events-none absolute -bottom-40 left-1/2 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-coral-400/10 blur-[120px]" />
 
       <div className="relative z-10 flex flex-col items-center text-center">
-        {/* Animated logo with pulse & spinning orbit */}
-        <div className="relative mb-8 grid place-items-center">
-          <div className="absolute -inset-4 rounded-3xl bg-gradient-to-r from-cyan-500/30 to-blue-600/30 blur-xl animate-pulse" />
-          <div className="absolute -inset-2 rounded-2xl border border-cyan-400/30 animate-spin-slow" />
-          <BrandMark size="lg" glowing />
+        {/* Animated glowing infinity comet logo */}
+        <div className="relative mb-4 flex items-center justify-center">
+          <div className="absolute -inset-8 rounded-full bg-cyan-500/25 blur-3xl animate-pulse" />
+          <InfinityGlow
+            width={280}
+            height={140}
+            lineWidth={11}
+            headRadius={7}
+            trailLength={45}
+            color="#38bdf8"
+            coreColor="#ffffff"
+          />
         </div>
 
         <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
@@ -48,4 +55,3 @@ export default function LoadingScreen() {
     </main>
   );
 }
-
