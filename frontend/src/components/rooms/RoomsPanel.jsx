@@ -40,7 +40,7 @@ export default function RoomsPanel({
           className="transition hover:scale-105"
           title="Go to Dashboard Lobby"
         >
-          <BrandMark glowing />
+          <BrandMark size="md" glowing />
         </button>
         <button
           type="button"
@@ -48,8 +48,12 @@ export default function RoomsPanel({
           className="text-left"
           title="Go to Dashboard Lobby"
         >
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#8de0ff]">Sync Space</p>
-          <h1 className="text-base font-black tracking-tight">Active Rooms</h1>
+          <div className="flex items-center gap-1">
+            <span className="text-sm font-black tracking-tight text-white">
+              Sync<span className="bg-gradient-to-r from-[#38bdf8] to-[#8de0ff] bg-clip-text text-transparent">Space</span>
+            </span>
+          </div>
+          <p className="text-[11px] font-semibold text-zinc-400">Active Rooms</p>
         </button>
       </div>
 

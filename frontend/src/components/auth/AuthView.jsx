@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { MessageSquare, ShieldCheck, Sparkles, Wallet, Zap } from 'lucide-react';
+import { ShieldCheck, Sparkles } from 'lucide-react';
 import { apiFetch } from '../../api';
 import { TOKEN_KEY } from '../../utils/constants';
-import BrandMark from '../common/BrandMark';
+import InfinityGlow from '../common/InfinityGlow';
 import ThemeToggle from '../common/ThemeToggle';
 import TypewriterHero from './TypewriterHero';
 import AuthDoodles from './AuthDoodles';
@@ -50,17 +50,37 @@ export default function AuthView({ onAuthenticated, darkMode, onToggleTheme }) {
       <section className="auth-shell mx-auto grid min-h-[calc(100vh-48px)] w-full max-w-6xl overflow-hidden rounded-2xl border border-slate-200/80 bg-[#10121a]/95 shadow-2xl transition-colors duration-300 lg:grid-cols-[minmax(0,1fr)_430px] dark:border-zinc-800 dark:bg-[#0c0f17]">
         {/* Left Hero Section */}
         <div className="relative flex min-h-[560px] flex-col justify-between overflow-hidden p-7 sm:p-10 xl:p-12">
-          <img src="/bgimage.jpg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-15" />
+          <img src="/bgimage.jpg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-10" />
           <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(10,13,20,.98),rgba(15,20,32,.85)_52%,rgba(8,38,44,.85))]" />
+
+          {/* Large Ambient Background Infinity Logo */}
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden opacity-20">
+            <div className="relative scale-110 sm:scale-125 md:scale-140 lg:scale-150">
+              <div className="absolute -inset-12 rounded-full bg-cyan-500/10 blur-3xl" />
+              <InfinityGlow
+                width={540}
+                height={270}
+                lineWidth={15}
+                headRadius={9}
+                trailLength={50}
+                speed={0.06}
+                color="#38bdf8"
+                coreColor="#ffffff"
+              />
+            </div>
+          </div>
+
           <AuthDoodles />
 
-          <div className="relative flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <BrandMark size="lg" glowing />
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.18em] text-[#8de0ff]">Sync Space</p>
-                <p className="text-sm font-semibold text-zinc-400">Chat, presence & instant splits</p>
-              </div>
+          {/* Top Brand & Status Header */}
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <div className="flex flex-col">
+              <span className="text-2xl font-black tracking-tight text-white sm:text-3xl">
+                Sync<span className="bg-gradient-to-r from-[#38bdf8] via-[#60cdfc] to-[#8de0ff] bg-clip-text text-transparent">Space</span>
+              </span>
+              <span className="text-xs font-semibold tracking-wide text-zinc-400">
+                Chat, presence & instant splits
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-950/40 px-3 py-1 text-xs font-bold text-emerald-300 shadow-sm backdrop-blur">
@@ -71,33 +91,21 @@ export default function AuthView({ onAuthenticated, darkMode, onToggleTheme }) {
             </div>
           </div>
 
-          <div className="relative max-w-2xl py-10 sm:py-14">
-            <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-black uppercase tracking-[0.18em] text-zinc-300 backdrop-blur">
+          {/* Center Typewriter Hero */}
+          <div className="relative z-10 my-auto max-w-2xl py-12 sm:py-16">
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-black uppercase tracking-[0.18em] text-zinc-300 backdrop-blur">
               <Sparkles size={14} className="text-[#8de0ff]" />
               Shared Realtime Workspace
             </p>
-            <h1 className="sync-title max-w-2xl text-4xl font-extrabold leading-[1.02] text-white sm:text-6xl lg:text-7xl">
+            <h1 className="sync-title max-w-2xl text-4xl font-extrabold leading-[1.05] text-white sm:text-6xl lg:text-7xl">
               <TypewriterHero />
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-zinc-300 sm:text-lg">
-              A modern room for seamless group conversation, live presence, and zero-friction demo wallet transfers.
-            </p>
           </div>
 
-          <div className="relative grid gap-3 sm:grid-cols-3">
-            {[
-              ['Live Chat', 'Realtime broadcast sockets', MessageSquare],
-              ['Wallet Sync', 'Instant splits with 0 delay', Wallet],
-              ['PostgreSQL', 'Single source of truth records', Zap],
-            ].map(([title, copy, Icon]) => (
-              <div key={title} className="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-md transition hover:bg-white/10">
-                <div className="flex items-center gap-2 text-white">
-                  <Icon size={16} className="text-[#8de0ff]" />
-                  <p className="text-sm font-black">{title}</p>
-                </div>
-                <p className="mt-1 text-xs font-medium text-zinc-400">{copy}</p>
-              </div>
-            ))}
+          {/* Subtle footer decorative spacing */}
+          <div className="relative z-10 flex items-center gap-2 text-xs font-semibold text-zinc-500">
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400/60" />
+            <span>End-to-end encrypted rooms & instant ledger</span>
           </div>
         </div>
 
@@ -201,4 +209,3 @@ export default function AuthView({ onAuthenticated, darkMode, onToggleTheme }) {
     </main>
   );
 }
-
