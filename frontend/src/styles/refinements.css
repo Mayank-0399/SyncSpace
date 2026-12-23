@@ -1,0 +1,71 @@
+/* Split bill composer action and dialog grouping */
+.composer .split-button {
+    min-width: 112px;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 10px;
+    border-color: #7c3aed;
+    box-shadow: inset 0 1px 0 #ffffff12, 0 3px 12px #7c3aed20;
+}
+.composer .split-button:hover {
+    background: #8b5cf6;
+    border-color: #8b5cf6;
+}
+.modal:has(.participant-field) {
+    width: min(100%, 440px);
+    gap: 14px;
+    padding: 20px;
+}
+.participant-field {
+    margin: 2px 0 0;
+    padding: 10px;
+    background: #0d0d10;
+    border-color: #303036;
+}
+.participant-list { gap: 6px; }
+.participant-choice {
+    min-height: 52px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    transition: background .16s ease, border-color .16s ease;
+}
+.participant-choice:has(input:checked) {
+    background: #211833;
+    border-color: #7c3aed55;
+}
+.participant-choice input { flex: 0 0 15px; }
+@media (max-width: 600px) {
+    .composer .split-button { min-width: 38px; width: 38px; padding: 0; }
+    .composer .split-button span { display: none; }
+}
+
+
+/* Dark scrollbars across the dashboard, chat, and drawers */
+* {
+    scrollbar-color: #3f3f46 #000;
+    scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+    background: #000;
+}
+
+*::-webkit-scrollbar-thumb {
+    background: #3f3f46;
+    border: 2px solid #000;
+    border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: #52525b;
+}
+/* Slightly tighter dashboard cards */
+.dashboard { width: min(100%, 740px); }
+.room-grid { gap: 10px; }
+.room-card { padding: 13px; gap: 12px; border-radius: 13px; }
+.room-card-head { gap: 8px; }

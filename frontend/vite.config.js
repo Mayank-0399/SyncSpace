@@ -1,17 +1,4 @@
-import react from '@vitejs/plugin-react';
-import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
-
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  server: {
-    port: 5173,
-    proxy: {
-      '/api': 'http://localhost:8001',
-      '/socket.io': {
-        target: 'http://localhost:8001',
-        ws: true,
-      },
-    },
-  },
-});
+import react from '@vitejs/plugin-react';
+import tailwind from '@tailwindcss/vite';
+export default defineConfig({plugins:[react(),tailwind()],server:{port:5173,proxy:{'/api':'http://localhost:8001','/socket.io':{target:'http://localhost:8001',ws:true}}}});
