@@ -195,6 +195,11 @@ function createRoomsRouter({ io, messageCache }) {
         );
       }
 
+      let billsCursor = null;
+      if (req.query.billsCursor) {
+        try { billsCursor = JSON.parse(Buffer.from(String(req.query.billsCursor), 'base64url').toString('utf8')); }
+        catch { return res.status(400).json({ message: 'Invalid bill pagination cursor.' }); }
+      }
       const billsQuery = pool.query(
         `
           SELECT bs.id, bs.title, bs.total_cents, bs.created_at, bs.created_by, creator.name AS created_by_name,
@@ -203,12 +208,12 @@ function createRoomsRouter({ io, messageCache }) {
           JOIN users creator ON creator.id = bs.created_by
           LEFT JOIN bill_split_shares bss ON bss.bill_id = bs.id
           LEFT JOIN users u ON u.id = bss.user_id
-          WHERE bs.room_id = $1
+          WHERE bs.room_id = $1 AND ($2::timestamptz IS NULL OR (bs.created_at, bs.id) < ($2::timestamptz, $3::uuid))
           GROUP BY bs.id, creator.name
-          ORDER BY bs.created_at DESC
-          LIMIT 50
+          ORDER BY bs.created_at DESC, bs.id DESC
+          LIMIT 16
         `,
-        [roomId],
+        [roomId, billsCursor?.createdAt || null, billsCursor?.id || null],
       );
 
       const [members, messagesResult, bills] = await Promise.all([
@@ -231,6 +236,8 @@ function createRoomsRouter({ io, messageCache }) {
         messageCache.setLatest(roomId, finalMessages);
       }
 
+      const hasMoreBills = bills.rows.length > 15;
+      const billRows = bills.rows.slice(0, 15);
       res.json({
         room: {
           id: roomId,
@@ -241,7 +248,7 @@ function createRoomsRouter({ io, messageCache }) {
         },
         members: members.rows.map((item) => ({ id: item.id, name: item.name, email: item.email, role: item.role, status: item.status })),
         messages: finalMessages,
-        bills: bills.rows.map((bill) => ({
+        bills: billRows.map((bill) => ({
           id: bill.id,
           title: bill.title,
           total: toMoney(bill.total_cents),
@@ -250,6 +257,8 @@ function createRoomsRouter({ io, messageCache }) {
           createdAt: bill.created_at,
           shares: bill.shares,
         })),
+        hasMoreBills,
+        nextBillsCursor: hasMoreBills ? Buffer.from(JSON.stringify({ createdAt: billRows[billRows.length - 1].created_at, id: billRows[billRows.length - 1].id })).toString('base64url') : null,
       });
     } catch (error) {
       next(error);

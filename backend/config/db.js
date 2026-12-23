@@ -9,6 +9,17 @@ const isRemoteDb = DATABASE_URL && (
 
 const useSsl = process.env.PGSSL === 'true' || isProduction || isRemoteDb;
 
+// The Neon/local connection URL is supplied by the operator. Fail early with a
+// useful message when the URL is malformed instead of hiding it in a Pool error.
+if (DATABASE_URL) {
+  try {
+    const parsedDatabaseUrl = new URL(DATABASE_URL);
+    if (!parsedDatabaseUrl.hostname) throw new Error('hostname is empty');
+  } catch (error) {
+    throw new Error(`DATABASE_URL is invalid: ${error.message}`);
+  }
+}
+
 const pool = new Pool({
   connectionString: DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/nodetalk',
   ssl: useSsl ? { rejectUnauthorized: false } : undefined,

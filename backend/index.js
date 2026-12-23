@@ -77,7 +77,7 @@ app.use(express.static(publicPath));
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/wallet', createWalletRouter(io));
-app.use('/api/transfers', createTransfersRouter(io));
+app.use('/api/transfers', createTransfersRouter(io, messageCache));
 app.use(
   '/api/rooms/:roomId/messages',
   createMessagesRouter({ pool, requireAuth, requireApprovedRoomMember, messageCache, messageRetrievalLimiter }),
@@ -108,6 +108,8 @@ initDb()
     });
   })
   .catch((error) => {
-    console.error('PostgreSQL startup failed:', error.message);
+    console.error('PostgreSQL startup failed. Database error details:');
+    console.error(error);
+    if (error?.cause) console.error('Database error cause:', error.cause);
     process.exit(1);
   });
