@@ -178,3 +178,11 @@
 .drawer-content > .splits-section-title { margin: 0 0 12px; letter-spacing: normal; color: #f4f4f5; }
 .split-add-button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; border: 1px solid #7c3aed66; border-radius: 9px; color: #c4b5fd; background: #7c3aed20; font-size: 12px; font-weight: 700; }
 .split-add-button:hover { background: #7c3aed; color: white; }
+
+.room-home-button {
+    flex-shrink: 0;
+    color: #c4b5fd;
+    background: #7c3aed1c;
+    border: 1px solid #7c3aed40;
+}
+.room-home-button:hover { background: #7c3aed38; color: #ede9fe; }
