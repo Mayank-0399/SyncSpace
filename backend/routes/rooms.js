@@ -8,6 +8,7 @@ const { makeRoomId, requireApprovedRoomMember, roomPayload } = require('../utils
 const { publicUser } = require('../utils/auth');
 const { toMoney, parseAmountCents } = require('../utils/money');
 const { splitEvenly } = require('../utils/splitEngine');
+const { BILL_PREFIX, hydrateBillMessages } = require('../utils/billMessages');
 
 function createRoomsRouter({ io, messageCache }) {
   const router = express.Router();
@@ -216,10 +217,19 @@ function createRoomsRouter({ io, messageCache }) {
         [roomId, billsCursor?.createdAt || null, billsCursor?.id || null],
       );
 
-      const [members, messagesResult, bills] = await Promise.all([
+      const debtsQuery = pool.query(`
+        SELECT debtor.id AS debtor_id, debtor.name AS debtor_name, payer.id AS payer_id, payer.name AS payer_name,
+          SUM(bss.share_cents - bss.paid_cents) AS owed_cents
+        FROM bill_splits bs JOIN bill_split_shares bss ON bss.bill_id = bs.id
+        JOIN users debtor ON debtor.id = bss.user_id JOIN users payer ON payer.id = bs.created_by
+        WHERE bs.room_id = $1 AND bss.user_id <> bs.created_by AND bss.paid_cents < bss.share_cents
+        GROUP BY debtor.id, debtor.name, payer.id, payer.name ORDER BY debtor.name, payer.name
+      `, [roomId]);
+      const [members, messagesResult, bills, debts] = await Promise.all([
         membersQuery,
         messagesPromise || Promise.resolve(null),
         billsQuery,
+        debtsQuery,
       ]);
 
       let finalMessages;
@@ -247,7 +257,9 @@ function createRoomsRouter({ io, messageCache }) {
           password: member.password,
         },
         members: members.rows.map((item) => ({ id: item.id, name: item.name, email: item.email, role: item.role, status: item.status })),
-        messages: finalMessages,
+        messages: await hydrateBillMessages(pool, roomId, finalMessages),
+        debts: debts.rows.map(d => ({ fromUserId: d.debtor_id, fromName: d.debtor_name,
+          toUserId: d.payer_id, toName: d.payer_name, amount: toMoney(d.owed_cents) })),
         bills: billRows.map((bill) => ({
           id: bill.id,
           title: bill.title,
@@ -382,12 +394,16 @@ function createRoomsRouter({ io, messageCache }) {
         );
 
         for (const share of shares) {
-          await client.query('INSERT INTO bill_split_shares (bill_id, user_id, share_cents) VALUES ($1, $2, $3)', [
+          await client.query('INSERT INTO bill_split_shares (bill_id, user_id, share_cents, paid_cents) VALUES ($1, $2, $3, $4)', [
             created.rows[0].id,
             share.userId,
             share.shareCents,
+            share.userId === req.user.id ? share.shareCents : 0,
           ]);
         }
+
+        await client.query('INSERT INTO room_messages (id, room_id, user_id, body, created_at) VALUES ($1, $2, $3, $4, $5)',
+          [created.rows[0].id, roomId, req.user.id, BILL_PREFIX + created.rows[0].id, created.rows[0].created_at]);
 
         return created.rows[0];
       });
@@ -420,6 +436,8 @@ function createRoomsRouter({ io, messageCache }) {
         shares: fullShares,
       };
 
+      messageCache.addMessage(roomId, { id: bill.id, userId: req.user.id, name: req.user.name,
+        message: BILL_PREFIX + bill.id, createdAt: bill.created_at });
       io.to(`private-room:${roomId}`).emit('bill-created', billPayload);
 
       res.status(201).json({
@@ -439,17 +457,33 @@ function createRoomsRouter({ io, messageCache }) {
       const amountCents = parseAmountCents(req.body.amount);
       const billId = req.body.billId ? String(req.body.billId).trim() : null;
 
-      await requireApprovedRoomMember(roomId, req.user.id);
-      await requireApprovedRoomMember(roomId, toUserId);
-
       if (!toUserId || toUserId === req.user.id) {
         return res.status(400).json({ message: 'Choose another member to settle with.' });
       }
       if (!amountCents) {
         return res.status(400).json({ message: 'Enter a valid settlement amount.' });
       }
+      if (billId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(billId)) {
+        return res.status(400).json({ message: 'Invalid bill.' });
+      }
+      await requireApprovedRoomMember(roomId, req.user.id);
+      await requireApprovedRoomMember(roomId, toUserId);
 
       const result = await runTransaction(async (client) => {
+        // Lock only shares owed by this sender to this bill's payer.
+        const unpaidShares = await client.query(`
+          SELECT bss.bill_id, bss.share_cents, bss.paid_cents
+          FROM bill_split_shares bss JOIN bill_splits bs ON bs.id = bss.bill_id
+          WHERE bs.room_id = $1 AND bs.created_by = $2 AND bss.user_id = $3
+            AND ($4::uuid IS NULL OR bs.id = $4::uuid) AND bss.paid_cents < bss.share_cents
+          ORDER BY bs.created_at, bs.id FOR UPDATE OF bss
+        `, [roomId, toUserId, req.user.id, billId]);
+        const owed = unpaidShares.rows.reduce((sum, share) => sum + BigInt(share.share_cents) - BigInt(share.paid_cents), 0n);
+        if (BigInt(amountCents) > owed) {
+          const error = new Error('This amount exceeds the outstanding debt to this member.');
+          error.statusCode = 400;
+          throw error;
+        }
         const recipient = await client.query('SELECT id, name FROM users WHERE id = $1', [toUserId]);
         if (!recipient.rowCount) {
           const error = new Error('Recipient user not found.');
@@ -457,7 +491,7 @@ function createRoomsRouter({ io, messageCache }) {
           throw error;
         }
 
-        const accounts = await client.query('SELECT user_id, balance_cents FROM wallet_accounts WHERE user_id IN ($1, $2) FOR UPDATE', [
+        const accounts = await client.query('SELECT user_id, balance_cents FROM wallet_accounts WHERE user_id IN ($1, $2) ORDER BY user_id FOR UPDATE', [
           req.user.id,
           toUserId,
         ]);
@@ -496,39 +530,16 @@ function createRoomsRouter({ io, messageCache }) {
           [crypto.randomUUID(), req.user.id, toUserId, amountCents, note],
         );
 
-        // Update bill shares
-        if (billId) {
+        let remainingToApply = BigInt(amountCents);
+        for (const share of unpaidShares.rows) {
+          if (remainingToApply <= 0n) break;
+          const needed = BigInt(share.share_cents) - BigInt(share.paid_cents);
+          const apply = remainingToApply < needed ? remainingToApply : needed;
           await client.query(
-            `
-              UPDATE bill_split_shares
-              SET paid_cents = LEAST(share_cents, paid_cents + $1)
-              WHERE bill_id = $2 AND user_id = $3
-            `,
-            [amountCents, billId, req.user.id],
+            'UPDATE bill_split_shares SET paid_cents = paid_cents + $1 WHERE bill_id = $2 AND user_id = $3',
+            [apply.toString(), share.bill_id, req.user.id],
           );
-        } else {
-          const unpaidShares = await client.query(
-            `
-              SELECT bss.bill_id, bss.share_cents, bss.paid_cents
-              FROM bill_split_shares bss
-              JOIN bill_splits bs ON bs.id = bss.bill_id
-              WHERE bs.room_id = $1 AND bs.created_by = $2 AND bss.user_id = $3 AND bss.paid_cents < bss.share_cents
-              ORDER BY bs.created_at ASC
-            `,
-            [roomId, toUserId, req.user.id],
-          );
-
-          let remainingToApply = BigInt(amountCents);
-          for (const share of unpaidShares.rows) {
-            if (remainingToApply <= 0n) break;
-            const needed = BigInt(share.share_cents) - BigInt(share.paid_cents);
-            const apply = remainingToApply < needed ? remainingToApply : needed;
-            await client.query(
-              'UPDATE bill_split_shares SET paid_cents = paid_cents + $1 WHERE bill_id = $2 AND user_id = $3',
-              [apply, share.bill_id, req.user.id],
-            );
-            remainingToApply -= apply;
-          }
+          remainingToApply -= apply;
         }
 
         const messageId = crypto.randomUUID();
@@ -604,12 +615,7 @@ function createRoomsRouter({ io, messageCache }) {
       messageCache.addMessage(roomId, settlementMessagePayload);
       io.to(`private-room:${roomId}`).emit('room-receive', settlementMessagePayload);
 
-      io.to(`private-room:${roomId}`).emit('bill-created', {
-        type: 'settlement',
-        fromName: result.senderName,
-        toName: result.recipientName,
-        amount: toMoney(result.transfer.amount_cents),
-      });
+      io.to(`private-room:${roomId}`).emit('bills-updated', { roomId });
 
       res.json({
         message: `Settled ${toMoney(result.transfer.amount_cents).toFixed(2)} with ${result.recipientName}.`,

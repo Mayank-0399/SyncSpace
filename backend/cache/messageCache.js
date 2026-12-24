@@ -91,7 +91,9 @@ class MessageCache {
    * @param {object} message
    */
   addMessage(roomId, message) {
-    const existing = this.latestByRoom.get(roomId) || [];
+    // An uncached room may already have history in the database.
+    if (!this.latestByRoom.has(roomId)) return;
+    const existing = this.latestByRoom.get(roomId);
     // Ensure message isn't duplicated
     if (!existing.some((m) => m.id === message.id)) {
       existing.push(message);

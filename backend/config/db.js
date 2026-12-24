@@ -131,6 +131,16 @@ const initDb = async () => {
     CREATE INDEX IF NOT EXISTS bill_splits_room_idx ON bill_splits(room_id, created_at DESC);
   `);
 
+  // The bill creator paid the expense; their own share is already settled.
+  await pool.query(`
+    UPDATE bill_split_shares s SET paid_cents = s.share_cents
+    FROM bill_splits b WHERE b.id = s.bill_id AND b.created_by = s.user_id
+      AND s.paid_cents < s.share_cents;
+    INSERT INTO room_messages (id, room_id, user_id, body, created_at)
+    SELECT id, room_id, created_by, '__SYNC_BILL__:' || id::text, created_at FROM bill_splits
+    ON CONFLICT (id) DO NOTHING;
+  `);
+
   const nullRooms = await pool.query("SELECT id FROM rooms WHERE password IS NULL OR password = ''");
   for (const r of nullRooms.rows) {
     const roomPass = 'sync' + r.id.toLowerCase().slice(0, 4);

@@ -1,4 +1,5 @@
 const express = require('express');
+const { hydrateBillMessages } = require('../utils/billMessages');
 
 /**
  * Creates the messages router with dependencies injected
@@ -30,7 +31,7 @@ function createMessagesRouter({ pool, requireAuth, requireApprovedRoomMember, me
         const cachedLatest = messageCache.getLatest(roomId, limit);
         if (cachedLatest && cachedLatest.length >= limit) {
           return res.json({
-            messages: cachedLatest,
+            messages: await hydrateBillMessages(pool, roomId, cachedLatest),
             hasMore: true,
             oldestCursor: cachedLatest[0]?.createdAt || null,
             cached: true,
@@ -41,7 +42,7 @@ function createMessagesRouter({ pool, requireAuth, requireApprovedRoomMember, me
         const cachedSlice = messageCache.getSlice(roomId, before, limit);
         if (cachedSlice) {
           return res.json({
-            messages: cachedSlice.messages,
+            messages: await hydrateBillMessages(pool, roomId, cachedSlice.messages),
             hasMore: cachedSlice.hasMore,
             oldestCursor: cachedSlice.messages[0]?.createdAt || null,
             cached: true,
@@ -99,7 +100,7 @@ function createMessagesRouter({ pool, requireAuth, requireApprovedRoomMember, me
       }
 
       res.json({
-        messages,
+        messages: await hydrateBillMessages(pool, roomId, messages),
         hasMore,
         oldestCursor,
         cached: false,
