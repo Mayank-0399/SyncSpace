@@ -69,3 +69,112 @@
 .room-grid { gap: 10px; }
 .room-card { padding: 13px; gap: 12px; border-radius: 13px; }
 .room-card-head { gap: 8px; }
+
+/* Split expenses use violet; completed wallet transfers remain emerald. */
+.split-chat-card {
+    background: linear-gradient(135deg, #271b3d, #18131f);
+    border-color: #6941a5;
+}
+.split-chat-card .split-kicker { color: #c4b5fd; font-weight: 700; letter-spacing: .1em; margin: 0 0 3px; }
+.split-chat-card .bill-progress-label { color: #c4b5fd; border-color: #50366e; }
+.split-chat-card .progress { background: #3b2853; }
+.split-chat-card .progress i { background: #a78bfa; }
+.split-debtors { display: grid; gap: 5px; margin-top: 12px; }
+.split-debtors > div { display: flex; justify-content: space-between; gap: 10px; color: #c4b5fd; font-size: 11px; }
+.split-debtors b { color: #ede9fe; }
+.split-pay-button {
+    border: 1px solid #8b5cf6;
+    background: #7c3aed;
+    border-radius: 8px;
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 8px 11px;
+}
+.split-chat-card .split-pay-button { width: 100%; margin-top: 12px; }
+.split-pay-button:hover { background: #8b5cf6; }
+.split-pay-button:disabled { opacity: .6; cursor: wait; }
+.room-debts { display: grid; gap: 8px; margin-bottom: 20px; }
+.debt-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #211833; border-radius: 10px; padding: 10px; }
+.debt-row > div { min-width: 0; display: grid; gap: 4px; }
+.debt-row b { font-size: 12px; color: #ede9fe; }
+.debt-row small { font-size: 10px; color: #c4b5fd; }
+
+.chat-feed > .chat-bill.chat-owned,
+.chat-feed > .settlement.chat-owned {
+    align-self: flex-end;
+}
+
+.split-chat-card {
+    background: #192c43;
+    border-color: #36577a;
+    color: #e2efff;
+}
+.split-chat-card .split-kicker,
+.split-chat-card .bill-main small,
+.split-chat-card .split-debtors > div,
+.split-chat-card .bill-progress-label { color: #a9c9eb; }
+.split-chat-card .split-debtors b { color: #e2efff; }
+.split-chat-card .bill-progress-label { border-color: #36577a; }
+.split-chat-card .progress { background: #28425e; }
+.split-chat-card .progress i { background: #7db5ed; }
+.split-chat-card.chat-owned {
+    background: linear-gradient(135deg, #271b3d, #18131f);
+    border-color: #6941a5;
+    color: #f4f4f5;
+}
+.split-chat-card.chat-owned .split-kicker,
+.split-chat-card.chat-owned .bill-main small,
+.split-chat-card.chat-owned .split-debtors > div,
+.split-chat-card.chat-owned .bill-progress-label { color: #c4b5fd; }
+.split-chat-card.chat-owned .split-debtors b { color: #ede9fe; }
+.split-chat-card.chat-owned .bill-progress-label { border-color: #50366e; }
+.split-chat-card.chat-owned .progress { background: #3b2853; }
+.split-chat-card.chat-owned .progress i { background: #a78bfa; }
+
+.payment-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(400px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    color: #f4f4f5;
+    background: #111114;
+    border: 1px solid #3f3f46;
+    border-radius: 18px;
+    box-shadow: 0 24px 80px #0009;
+}
+.payment-dialog::backdrop { background: #0009; backdrop-filter: blur(3px); }
+.payment-dialog-content { display: grid; gap: 12px; padding: 22px; }
+.payment-dialog-heading, .payment-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.payment-dialog-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: #c4b5fd; background: #302044; }
+.payment-dialog h2 { margin: 0; font-size: 21px; font-weight: 700; }
+.payment-dialog p { margin: 0; font-size: 13px; color: #a1a1aa; }
+.payment-dialog-details { display: grid; gap: 10px; padding: 13px; border-radius: 11px; background: #18181b; }
+.payment-dialog-details span { display: flex; justify-content: space-between; gap: 12px; color: #a1a1aa; font-size: 12px; }
+.payment-dialog-details b { color: #f4f4f5; text-align: right; }
+.payment-dialog .payment-dialog-error { color: #fca5a5; }
+.payment-dialog-actions { justify-content: flex-end; margin-top: 3px; }
+.payment-dialog-actions button { height: 38px; }
+
+.room-debts { gap: 10px; margin-bottom: 24px; }
+.debt-heading { display: flex; align-items: center; gap: 8px; color: #c4b5fd; }
+.debt-heading h3, .splits-section-title h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.025em; }
+.debt-heading h3 { color: #e4e4e7; }
+.debt-empty {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 13px;
+    border: 1px solid #10b98135;
+    border-radius: 12px;
+    background: linear-gradient(110deg, #102a23, #151b19);
+}
+.debt-empty > span { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 10px; color: #34d399; background: #10b98120; }
+.debt-empty > div { display: grid; gap: 3px; }
+.debt-empty b { color: #6ee7b7; font-size: 13px; }
+.debt-empty small { color: #a7bcb4; font-size: 11px; }
+.drawer-content > .splits-section-title { margin: 0 0 12px; letter-spacing: normal; color: #f4f4f5; }
+.split-add-button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; border: 1px solid #7c3aed66; border-radius: 9px; color: #c4b5fd; background: #7c3aed20; font-size: 12px; font-weight: 700; }
+.split-add-button:hover { background: #7c3aed; color: white; }
