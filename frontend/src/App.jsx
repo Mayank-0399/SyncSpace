@@ -5,12 +5,15 @@ import RoomDebts from './components/dashboard/RoomDebts.jsx';
 import RecipientPicker from './components/wallet/RecipientPicker.jsx';
 import Message from './components/chat/Message.jsx';
 import PaymentDialog from './components/wallet/PaymentDialog.jsx';
+import AuthScreen from './components/auth/AuthScreen.jsx';
+import InfinityLoader from './components/auth/InfinityLoader.jsx';
 import PendingDots from './components/common/PendingDots.jsx';
 import api from './lib/api.js';
 import { money } from './lib/format.js';
 import { Activity, Check, ChevronDown, Copy, DoorOpen, Eye, EyeOff, Hash, Home, LogOut, Menu, MessageSquare, Moon, Plus, Receipt, Search, Send, Share2, Sparkles, Sun, Users, Wallet as WalletIcon, X, Zap } from 'lucide-react';
 
 function App() {
+  const [initializing, setInitializing] = useState(true);
   const [pendingDebt, setPendingDebt] = useState(null);
   const [paymentError, setPaymentError] = useState('');
   const [user, setUser] = useState(null), [authMode, setAuthMode] = useState('login'), [auth, setAuth] = useState({ name: '', email: '', password: '' }), [authError, setAuthError] = useState(''), [busy, setBusy] = useState(false), [actionBusy, setActionBusy] = useState('');
@@ -20,7 +23,20 @@ function App() {
   const openRoom = async (r, { preserve = false } = {}) => { if (!r) { setRoom(null); setDetails(null); setMessages([]); setBillCursor(null); setHasMoreBills(false); return } setLoadingRoomId(r.id); try { if (!preserve) await api(`/rooms/${r.id}/reconcile-payments`, { method: 'POST' }); const d = await api(`/rooms/${r.id}`); setRoom({ ...r, ...d.room }); setDetails(d); setMessages(d.messages || []); setBillCursor(d.nextBillsCursor || null); setHasMoreBills(Boolean(d.hasMoreBills)); const settled = (d.bills || []).every(b => (b.shares || []).filter(s => s.userId !== b.createdById).every(s => Number(s.paid || 0) >= Number(s.share || 0) - .005)); setRoomSummaries(v => ({ ...v, [r.id]: settled })); socket.current?.emit('join-room-channel', r.id); if (!preserve) { setDrawer(false); setRail(false); } } catch (e) { setError(e.message) } finally { setLoadingRoomId(null) } };
   const loadMoreBills = async () => { if (!room || !billCursor || loadingBills) return; setLoadingBills(true); try { const d = await api(`/rooms/${room.id}?billsCursor=${encodeURIComponent(billCursor)}`); setDetails(cur => cur ? { ...cur, bills: [...(cur.bills || []), ...(d.bills || [])] } : cur); setBillCursor(d.nextBillsCursor || null); setHasMoreBills(Boolean(d.hasMoreBills)) } catch (e) { setError(e.message) } finally { setLoadingBills(false) } };
   const refreshActive = async (id = room?.id) => { if (!id) return; const r = rooms.find(x => x.id === id) || room; await openRoom(r, { preserve: true }) };
-  useEffect(() => { const token = localStorage.getItem('syncspace-token'); if (!token) return; api('/auth/me').then(d => setUser(d.user)).catch(() => localStorage.removeItem('syncspace-token')) }, []);
+  useEffect(() => {
+    let active = true;
+    let timer;
+    const started = Date.now();
+    const restore = async () => {
+      if (localStorage.getItem('syncspace-token')) {
+        try { const data = await api('/auth/me'); if (active) setUser(data.user); }
+        catch { if (active) localStorage.removeItem('syncspace-token'); }
+      }
+      if (active) timer = window.setTimeout(() => setInitializing(false), Math.max(0, 700 - (Date.now() - started)));
+    };
+    restore();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, []);
   useEffect(() => { if (!user) return; refreshRooms().catch(() => { }); refreshWallet().catch(() => { }); api('/users').then(d => setPeople(d.users || [])).catch(() => { }); const s = io({ auth: { token: localStorage.getItem('syncspace-token') } }); socket.current = s; s.on('room-receive', m => { if (m.roomId === room?.id) setMessages(v => v.some(item => item.id === m.id) ? v : [...v, m]); }); s.on('bill-created', () => refreshActive().catch(() => { })); s.on('bills-updated', () => refreshActive().catch(() => { })); s.on('payment-received', () => { refreshWallet().catch(() => { }) }); s.on('room-members-updated', () => refreshActive().catch(() => { })); return () => s.disconnect() }, [user, room?.id]);
   useEffect(() => { if (feed.current) feed.current.scrollTop = feed.current.scrollHeight }, [messages]);
   useEffect(() => { if (!rail) return; const closeOutside = e => { if (!e.target.closest('.left-rail') && !e.target.closest('.nav-hamburger')) setRail(false) }; document.addEventListener('pointerdown', closeOutside); return () => document.removeEventListener('pointerdown', closeOutside) }, [rail]);
@@ -53,7 +69,8 @@ function App() {
     } catch (e) { setPaymentError(e.message); } finally { setPaymentBusy(false); }
   };
   const openBillModal = () => { setBillParticipants((details?.members || []).filter(m => m.status === 'approved').map(m => m.id)); setError(''); setModal('bill') };
-  if (!user) return <main className="auth-screen"><form onSubmit={submitAuth} className="auth-card"><div className="brand"><span className="brand-icon"><Zap /></span><span>SyncSpace</span></div><p className="eyebrow">YOUR SPACE, IN SYNC</p><h1>{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h1><p className="muted">Chat, split bills, and keep your group together.</p>{authMode === 'signup' && <label>Name<input required minLength="2" value={auth.name} onChange={e => setAuth({ ...auth, name: e.target.value })} /></label>}<label>Email<input required type="email" value={auth.email} onChange={e => setAuth({ ...auth, email: e.target.value })} /></label><label>Password<input required type="password" minLength={authMode === 'signup' ? 8 : 1} value={auth.password} onChange={e => setAuth({ ...auth, password: e.target.value })} /></label>{authError && <p className="error">{authError}</p>}<button className="primary wide" disabled={busy}>{busy ? 'Please wait…' : authMode === 'login' ? 'Log in' : 'Sign up'}</button><p className="muted center">{authMode === 'login' ? "New to SyncSpace?" : "Already have an account?"} <button type="button" className="link" onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setAuthError('') }}>{authMode === 'login' ? 'Create account' : 'Log in'}</button></p></form></main>;
+  if (initializing || busy) return <InfinityLoader label={initializing ? 'Loading your space' : authMode === 'signup' ? 'Creating your account' : 'Signing in'} />;
+  if (!user) return <AuthScreen mode={authMode} setMode={setAuthMode} auth={auth} setAuth={setAuth} error={authError} clearError={() => setAuthError('')} onSubmit={submitAuth} />;
   return <main className="app-shell">
     {pendingDebt && <PaymentDialog debt={pendingDebt} busy={paymentBusy} error={paymentError} onCancel={() => setPendingDebt(null)} onConfirm={confirmDebt} />}
     {rail && <button className="scrim" onClick={() => setRail(false)} aria-label="Close navigation" />}
@@ -67,6 +84,7 @@ function App() {
   </main>
 }
 export default App;
+
 
 
 
