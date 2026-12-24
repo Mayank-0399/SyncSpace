@@ -30,7 +30,7 @@ export default function Message({ m, user, onPay, paymentBusy }) {
     const senderId = payment.fromUserId || m.userId;
     const sender = senderId === user.id ? 'You' : payment.fromName || m.name || 'Member';
     const recipient = payment.toUserId === user.id ? 'you' : payment.toName || 'member';
-    return <article className={`settlement${owned(senderId)}`}><div><span className="stat-icon green-bg"><WalletIcon /></span><div><small>WALLET PAYMENT</small><b>{sender} paid {money(payment.amount)} to {recipient}</b></div><strong className="green">Settled</strong></div>{payment.note && <p>{payment.note}</p>}</article>;
+    return <article className={`settlement${owned(senderId)}`}><div><span className="stat-icon green-bg"><WalletIcon /></span><div><small>WALLET PAYMENT</small><b>{sender} paid {money(payment.amount)} to {recipient}</b></div><strong className="green">Settled</strong></div>{payment.splitApplied > 0 && <p className="green">{money(payment.splitApplied)} applied to Splitwise</p>}{payment.note && <p>{payment.note}</p>}</article>;
   }
   if (typeof m.message === 'string' && m.message.startsWith('__SYNC_BILL__:')) return null;
   const mine = m.userId === user.id;

@@ -9,9 +9,58 @@ const { publicUser } = require('../utils/auth');
 const { toMoney, parseAmountCents } = require('../utils/money');
 const { splitEvenly } = require('../utils/splitEngine');
 const { BILL_PREFIX, hydrateBillMessages } = require('../utils/billMessages');
+const { applyRoomPayment, recordRoomAllocation } = require('../utils/splitPayments');
 
 function createRoomsRouter({ io, messageCache }) {
   const router = express.Router();
+
+  // Reconcile older room wallet payments that predate automatic allocation.
+  // Match the saved message to an actual transfer before changing any shares.
+  router.post('/:roomId/reconcile-payments', requireAuth, async (req, res, next) => {
+    try {
+      const roomId = String(req.params.roomId || '').toUpperCase();
+      await requireApprovedRoomMember(roomId, req.user.id);
+      const messages = await pool.query(`
+        SELECT m.id, m.user_id, m.body FROM room_messages m
+        LEFT JOIN room_wallet_allocations a ON a.message_id = m.id
+        WHERE m.room_id = $1 AND left(m.body, 17) = '__SYNC_PAYMENT__:' AND a.message_id IS NULL
+        ORDER BY m.created_at, m.id
+      `, [roomId]);
+      let appliedCents = 0n;
+      for (const message of messages.rows) {
+        let payment;
+        try { payment = JSON.parse(message.body.slice(17)); } catch { continue; }
+        if (!payment || typeof payment !== 'object') continue;
+        const cents = parseAmountCents(payment.amount);
+        const recipient = String(payment.toUserId || '');
+        const date = new Date(payment.createdAt);
+        if (!cents || payment.fromUserId !== message.user_id || !Number.isFinite(date.getTime()) ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recipient)) continue;
+        const applied = await runTransaction(async client => {
+          const matches = await client.query(`
+            SELECT t.id, t.created_at FROM transfers t
+            JOIN room_members rm ON rm.room_id = $1 AND rm.user_id = t.to_user_id
+            WHERE t.from_user_id = $2 AND t.to_user_id = $3 AND t.amount_cents = $4
+              AND date_trunc('milliseconds', t.created_at) = $5::timestamptz
+              AND t.note IS NOT DISTINCT FROM $6
+              AND t.created_at = (SELECT created_at FROM room_messages WHERE id = $7 AND room_id = $1 AND user_id = $2)
+            ORDER BY t.id LIMIT 2 FOR UPDATE OF t
+          `, [roomId, message.user_id, recipient, cents, date, payment.note || null, message.id]);
+          if (matches.rows.length !== 1) return 0n;
+          const transfer = matches.rows[0];
+          const recorded = await client.query('SELECT 1 FROM room_wallet_allocations WHERE transfer_id = $1 OR message_id = $2', [transfer.id, message.id]);
+          if (recorded.rowCount) return 0n;
+          const amount = await applyRoomPayment(client, { roomId, fromUserId: message.user_id,
+            toUserId: recipient, amountCents: cents, paidAt: transfer.created_at });
+          await recordRoomAllocation(client, transfer.id, message.id, roomId, amount);
+          return amount;
+        });
+        appliedCents += applied;
+      }
+      if (appliedCents > 0n) io.to(`private-room:${roomId}`).emit('bills-updated', { roomId });
+      res.json({ applied: toMoney(appliedCents) });
+    } catch (error) { next(error); }
+  });
 
   // Create room
   router.post('/', requireAuth, async (req, res, next) => {

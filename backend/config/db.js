@@ -123,6 +123,13 @@ const initDb = async () => {
       PRIMARY KEY (bill_id, user_id)
     );
 
+    CREATE TABLE IF NOT EXISTS room_wallet_allocations (
+      transfer_id UUID PRIMARY KEY REFERENCES transfers(id) ON DELETE CASCADE,
+      message_id UUID NOT NULL UNIQUE REFERENCES room_messages(id) ON DELETE CASCADE,
+      room_id VARCHAR(12) NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+      applied_cents BIGINT NOT NULL CHECK (applied_cents >= 0)
+    );
+
     CREATE INDEX IF NOT EXISTS messages_created_at_idx ON messages(created_at DESC);
     CREATE INDEX IF NOT EXISTS room_messages_room_created_idx ON room_messages(room_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS room_members_user_idx ON room_members(user_id, status);

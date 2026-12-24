@@ -58,6 +58,9 @@ function setupSockets(io) {
       const normalizedRoomId = String(roomId || '').trim().toUpperCase();
       const message = String(messageText || '').trim();
       if (!normalizedRoomId || !message) return;
+      if (/^__SYNC_(PAYMENT|SETTLEMENT|BILL)__:/.test(message)) {
+        return socket.emit('room-error', { roomId: normalizedRoomId, message: 'This message format is reserved.' });
+      }
 
       // Rate limiting for socket messages
       const rateCheck = socketMessageLimiter.check(socket.user.id);

@@ -4,6 +4,7 @@ const { pool, runTransaction } = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 const { toMoney, parseAmountCents } = require('../utils/money');
 const { requireApprovedRoomMember } = require('../utils/helpers');
+const { applyRoomPayment, recordRoomAllocation } = require('../utils/splitPayments');
 
 function createWalletRouter(io) {
   const router = express.Router();
@@ -95,6 +96,12 @@ function createTransfersRouter(io, messageCache) {
           throw error;
         }
 
+        // Lock and update matching shares before locking wallet accounts, as in /settle.
+        // Any later failure rolls the share updates back with the transfer.
+        const splitApplied = roomId ? await applyRoomPayment(client, {
+          roomId, fromUserId: req.user.id, toUserId, amountCents,
+        }) : 0n;
+
         const accounts = await client.query(
           `
             SELECT user_id, balance_cents
@@ -151,7 +158,9 @@ function createTransfersRouter(io, messageCache) {
           const messageId = crypto.randomUUID();
           const createdAt = transfer.rows[0].created_at;
           const paymentData = JSON.stringify({
+            transferId: transfer.rows[0].id,
             amount: toMoney(transfer.rows[0].amount_cents),
+            splitApplied: toMoney(splitApplied),
             fromUserId: req.user.id,
             fromName: req.user.name,
             toUserId: receiver.rows[0].id,
@@ -163,6 +172,7 @@ function createTransfersRouter(io, messageCache) {
             'INSERT INTO room_messages (id, room_id, user_id, body) VALUES ($1, $2, $3, $4)',
             [messageId, roomId, req.user.id, `__SYNC_PAYMENT__:${paymentData}`],
           );
+          await recordRoomAllocation(client, transfer.rows[0].id, messageId, roomId, splitApplied);
           roomMessage = {
             roomId,
             id: messageId,
@@ -182,6 +192,7 @@ function createTransfersRouter(io, messageCache) {
           recipientName: receiver.rows[0].name,
           recipientId: receiver.rows[0].id,
           roomMessage,
+          splitApplied: toMoney(splitApplied),
         };
       });
 
@@ -212,11 +223,13 @@ function createTransfersRouter(io, messageCache) {
       if (result.roomMessage) {
         messageCache?.addMessage(roomId, result.roomMessage);
         io.to(`private-room:${roomId}`).emit('room-receive', result.roomMessage);
+        if (result.splitApplied > 0) io.to(`private-room:${roomId}`).emit('bills-updated', { roomId });
       }
 
       res.status(201).json({
         message: `Sent ${toMoney(result.transfer.amount_cents).toFixed(2)} credits to ${result.recipientName}.`,
         balance: result.senderBalance,
+        splitApplied: result.splitApplied,
         transfer: {
           id: result.transfer.id,
           amount: toMoney(result.transfer.amount_cents),
